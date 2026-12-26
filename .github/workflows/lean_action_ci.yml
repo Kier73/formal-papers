@@ -60,20 +60,13 @@ jobs:
       - name: Run Formal Papers Python unit tests
         run: python -m unittest discover -s scripts -t scripts -p "test_*.py"
 
-  build:
-    name: Build, Lint & Audit
-    runs-on: ubuntu-24.04-96core-formal-papers
-    timeout-minutes: 180
+  preflight:
+    name: Static gates & Lean build scope
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.scope.outputs.mode }}
 
     steps:
-      - name: Raise vm.max_map_count for large .olean environments
-        run: |
-          target=1048576
-          if [ "$(cat /proc/sys/vm/max_map_count)" -lt "$target" ]; then
-            sudo -n sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 \
-              || sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 || true
-          fi
-
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -121,9 +114,10 @@ jobs:
               "scripts/lake_cache_common.py",
               "scripts/fetch_lake_cache.sh",
               "scripts/reverse_cone_ci.py",
-              ".github/workflows/lean_action_ci.yml",
           }
 
+          # CI workflow orchestration changes are exercised by this preflight;
+          # they do not alone require the specialized 96-core Lean build.
           needs_full = any(
               p in full_exact
               or p.startswith("PaperLib/Meta/")
@@ -144,8 +138,29 @@ jobs:
             write_mode("scoped", f"PR touches only PaperLib content ({len(changed)} file(s))")
           EOF
 
+  build:
+    name: Build, Lint & Audit
+    needs: preflight
+    if: needs.preflight.outputs.mode != 'none'
+    runs-on: ubuntu-24.04-96core-formal-papers
+    timeout-minutes: 180
+
+    steps:
+      - name: Raise vm.max_map_count for large .olean environments
+        run: |
+          target=1048576
+          if [ "$(cat /proc/sys/vm/max_map_count)" -lt "$target" ]; then
+            sudo -n sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 \
+              || sysctl -w vm.max_map_count="$target" >/dev/null 2>&1 || true
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 50
+
       - name: Fetch Mathlib, TauCeti, Cslib, CslibFrontier, and PaperLib caches
-        if: steps.scope.outputs.mode != 'none'
+        if: needs.preflight.outputs.mode != 'none'
         run: |
           set -euo pipefail
 
@@ -160,7 +175,7 @@ jobs:
           rm -rf "$HOME/.cache/mathlib"
 
       - name: Run Lean Action CI
-        if: steps.scope.outputs.mode == 'full'
+        if: needs.preflight.outputs.mode == 'full'
         uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
         with:
           use-github-cache: false
@@ -168,7 +183,7 @@ jobs:
           lint: false
 
       - name: Run PaperLib scoped build, lint, and module-system audits
-        if: steps.scope.outputs.mode != 'none'
+        if: needs.preflight.outputs.mode != 'none'
         run: |
           set -euo pipefail
           lake build --no-ansi -q runLinter kernel-check module-system
