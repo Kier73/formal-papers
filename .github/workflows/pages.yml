@@ -56,6 +56,9 @@ jobs:
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        with:
+          # Bootstrap Pages when the workflow token has repository admin scope.
+          enablement: true
 
       - name: Check whether GCS site bundle has changed
         id: check
