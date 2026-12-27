@@ -138,6 +138,8 @@ def inspect_source(source: dict[str, Any], token: str | None = None) -> dict[str
         "source_kind": source.get("kind"),
         "description": source.get("description"),
         "repository": repository,
+        "upstream_repository": source.get("upstream"),
+        "local_fork_repository": source.get("local_fork"),
         "repository_url": metadata.get("html_url"),
         "visibility": "public",
         "default_branch": branch,
@@ -171,10 +173,15 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     ids = [item.get("id") for item in sources if isinstance(item, dict)]
     if len(ids) != len(sources) or any(not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value) for value in ids) or len(set(ids)) != len(ids):
         raise NavigationError("every source must be an object with a valid, unique id")
+    repositories = {item.get("repository") for item in sources}
     for item in sources:
         repository = item.get("repository")
         if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository) or any(part in {".", ".."} for part in repository.split("/")):
             raise NavigationError("every source must contain a safe owner/name repository identifier")
+        for relation in ("upstream", "local_fork"):
+            target = item.get(relation)
+            if target is not None and (not isinstance(target, str) or target not in repositories):
+                raise NavigationError(f"{relation} must reference a repository present in the source manifest")
     return sources
 
 
