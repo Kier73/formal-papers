@@ -36,14 +36,14 @@ class SameHostRedirectHandler(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         parsed = urllib.parse.urlparse(newurl)
-        if parsed.scheme != "https" or parsed.hostname != "api.github.com":
+        if parsed.scheme != "https" or parsed.netloc.lower() != "api.github.com":
             raise NavigationError("redirect rejected: destination is outside api.github.com")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _request_json(url: str, token: str | None = None) -> dict[str, Any]:
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != "api.github.com":
+    if parsed.scheme != "https" or parsed.netloc.lower() != "api.github.com":
         raise NavigationError("only HTTPS api.github.com requests are permitted")
 
     headers = {
@@ -82,17 +82,17 @@ def _request_json(url: str, token: str | None = None) -> dict[str, Any]:
     raise NavigationError("request attempts exhausted")
 
 
-def _readme_record(repository: str, token: str | None) -> dict[str, Any]:
+def _readme_record(repository: str, token: str | None, commit_sha: str) -> dict[str, Any]:
     owner, name = repository.split("/", 1)
     path = urllib.parse.quote("README.md", safe="")
-    payload = _request_json(f"{API_ROOT}/repos/{owner}/{name}/contents/{path}", token)
+    payload = _request_json(f"{API_ROOT}/repos/{owner}/{name}/contents/{path}?ref={commit_sha}", token)
     if payload.get("type") != "file" or payload.get("encoding") != "base64":
         raise NavigationError(f"{repository}: README.md was not returned as a base64 file")
     encoded = payload.get("content")
     if not isinstance(encoded, str):
         raise NavigationError(f"{repository}: README.md content is missing")
     try:
-        raw = base64.b64decode(encoded, validate=False)
+        raw = base64.b64decode("".join(encoded.split()), validate=True)
         readme = raw.decode("utf-8")
     except (ValueError, UnicodeDecodeError) as exc:
         raise NavigationError(f"{repository}: README.md could not be decoded") from exc
@@ -130,7 +130,7 @@ def inspect_source(source: dict[str, Any], token: str | None = None) -> dict[str
     if not isinstance(commit_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", commit_sha):
         raise NavigationError(f"{repository}: default-branch commit SHA is invalid")
 
-    readme = _readme_record(repository, token)
+    readme = _readme_record(repository, token, commit_sha)
     license_info = metadata.get("license") or {}
     return {
         "source_id": source.get("id"),
@@ -168,8 +168,12 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     if not isinstance(sources, list) or not sources:
         raise NavigationError("source manifest must contain a non-empty sources array")
     ids = [item.get("id") for item in sources if isinstance(item, dict)]
-    if len(ids) != len(sources) or len(set(ids)) != len(ids):
-        raise NavigationError("every source must be an object with a unique id")
+    if len(ids) != len(sources) or any(not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value) for value in ids) or len(set(ids)) != len(ids):
+        raise NavigationError("every source must be an object with a valid, unique id")
+    for item in sources:
+        repository = item.get("repository")
+        if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
+            raise NavigationError("every source must contain an owner/name repository identifier")
     return sources
 
 
