@@ -28,12 +28,13 @@ class ExternalNavigationTests(unittest.TestCase):
             "type": "file",
             "encoding": "base64",
             "content": base64.b64encode(content).decode("ascii"),
-            "sha": "blob-sha",
+            "sha": "b" * 40,
         }
-        with patch.object(nav, "_request_json", return_value=payload):
-            record = nav._readme_record("owner/repo", None)
+        with patch.object(nav, "_request_json", return_value=payload) as request:
+            record = nav._readme_record("owner/repo", None, "a" * 40)
+        self.assertIn("?ref=" + "a" * 40, request.call_args.args[0])
         self.assertEqual(record["sha256"], hashlib.sha256(content).hexdigest())
-        self.assertEqual(record["blob_sha"], "blob-sha")
+        self.assertEqual(record["blob_sha"], "b" * 40)
         self.assertIn("A small formal project.", record["excerpt"])
 
     def test_index_digest_is_deterministically_recomputable(self):
@@ -57,6 +58,12 @@ class ExternalNavigationTests(unittest.TestCase):
         claimed = result.pop("index_sha256")
         canonical = json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         self.assertEqual(claimed, hashlib.sha256(canonical).hexdigest())
+
+    def test_manifest_rejects_invalid_source_ids_and_repositories(self):
+        payload = {"schema": "kier73.external-navigation.sources.v1", "sources": [{"id": "../bad", "repository": "owner/repo"}]}
+        with patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            with self.assertRaises(nav.NavigationError):
+                nav.load_manifest(Path("unused"))
 
     def test_private_sources_are_rejected(self):
         metadata = {"full_name": "owner/repo", "private": True, "default_branch": "main"}
