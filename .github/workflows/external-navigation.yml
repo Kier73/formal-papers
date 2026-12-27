@@ -1,0 +1,57 @@
+name: External navigation index
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/external-navigation.yml"
+      - "config/external-sources.json"
+      - "scripts/external_navigation.py"
+      - "tests/test_external_navigation.py"
+  workflow_dispatch:
+  schedule:
+    - cron: "23 7 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: external-navigation-index
+  cancel-in-progress: false
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test bounded navigation
+        run: python -m unittest discover -s tests -p 'test_external_navigation.py' -v
+
+  index-public-sources:
+    if: github.event_name != 'pull_request'
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inspect allowlisted public sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/external_navigation.py --output external-navigation-index.json
+      - name: Upload provenance index
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-navigation-index-${{ github.run_id }}
+          path: external-navigation-index.json
+          if-no-files-found: error
+          retention-days: 30

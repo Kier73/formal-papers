@@ -1,0 +1,53 @@
+{
+  "schema": "kier73.external-navigation.sources.v1",
+  "sources": [
+    {
+      "id": "openai-math",
+      "kind": "mathematical-research-archive",
+      "repository": "openai/math",
+      "local_fork": "Kier73/math",
+      "description": "OpenAI mathematical research archive; manuscripts and claims require source-level review."
+    },
+    {
+      "id": "kier73-math-fork",
+      "kind": "local-fork-observation",
+      "repository": "Kier73/math",
+      "upstream": "openai/math",
+      "description": "Local fork of OpenAI math; tracked separately to expose divergence and local additions."
+    },
+    {
+      "id": "openai-ten-proofs",
+      "kind": "formal-proof-examples",
+      "repository": "openai/ten-proofs",
+      "description": "Lean proof artifacts accompanying selected mathematical and theoretical computer science results."
+    },
+    {
+      "id": "anthropic-formal-math",
+      "kind": "formalization-library",
+      "repository": "anthropics/formal-math",
+      "local_fork": "Kier73/formal-math",
+      "description": "Anthropic formal mathematics project; formal statements and library context require source-level review."
+    },
+    {
+      "id": "kier73-formal-math-fork",
+      "kind": "local-fork-observation",
+      "repository": "Kier73/formal-math",
+      "upstream": "anthropics/formal-math",
+      "description": "Local fork of Anthropic formal-math; tracked separately to expose divergence and local additions."
+    },
+    {
+      "id": "deepmind-formal-papers",
+      "kind": "formalization-library",
+      "repository": "google-deepmind/formal-papers",
+      "local_fork": "Kier73/formal-papers",
+      "description": "Google DeepMind Lean 4 formalizations and shared PaperLib library."
+    },
+    {
+      "id": "kier73-formal-papers-fork",
+      "kind": "local-fork-observation",
+      "repository": "Kier73/formal-papers",
+      "upstream": "google-deepmind/formal-papers",
+      "description": "Local fork of DeepMind formal-papers; tracked separately to expose divergence and local additions."
+    }
+  ]
+}
