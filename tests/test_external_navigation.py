@@ -1,0 +1,69 @@
+import base64
+import hashlib
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import external_navigation as nav
+
+
+class ExternalNavigationTests(unittest.TestCase):
+    def test_manifest_contains_unique_sources(self):
+        sources = nav.load_manifest(Path("config/external-sources.json"))
+        self.assertEqual(len(sources), 3)
+        self.assertEqual(len({item["id"] for item in sources}), 3)
+
+    def test_rejects_non_api_host(self):
+        with self.assertRaises(nav.NavigationError):
+            nav._request_json("https://example.com/repos/a/b")
+
+    def test_rejects_invalid_repository_syntax(self):
+        with self.assertRaises(nav.NavigationError):
+            nav.inspect_source({"id": "bad", "repository": "https://example.com/a/b"})
+
+    def test_readme_hash_and_excerpt_are_recorded(self):
+        content = b"# Example\n\nA small formal project.\n"
+        payload = {
+            "type": "file",
+            "encoding": "base64",
+            "content": base64.b64encode(content).decode("ascii"),
+            "sha": "blob-sha",
+        }
+        with patch.object(nav, "_request_json", return_value=payload):
+            record = nav._readme_record("owner/repo", None)
+        self.assertEqual(record["sha256"], hashlib.sha256(content).hexdigest())
+        self.assertEqual(record["blob_sha"], "blob-sha")
+        self.assertIn("A small formal project.", record["excerpt"])
+
+    def test_index_digest_is_deterministically_recomputable(self):
+        fake = {
+            "source_id": "example",
+            "source_kind": "research",
+            "description": "fixture",
+            "repository": "owner/repo",
+            "repository_url": "https://github.com/owner/repo",
+            "visibility": "public",
+            "default_branch": "main",
+            "observed_commit": "a" * 40,
+            "last_pushed_at": None,
+            "license": {"spdx_id": "MIT", "name": "MIT"},
+            "stars_at_observation": 1,
+            "readme": {"path": "README.md", "blob_sha": "b", "size_bytes": 1, "sha256": "c", "excerpt": "fixture"},
+            "assessment": {"status": "unreviewed", "proof_status": "not_assessed", "semantic_fidelity": "not_assessed", "note": "not verified"},
+        }
+        with patch.object(nav, "load_manifest", return_value=[{"id": "example"}]), patch.object(nav, "inspect_source", return_value=fake):
+            result = nav.build_index(Path("unused"))
+        claimed = result.pop("index_sha256")
+        canonical = json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        self.assertEqual(claimed, hashlib.sha256(canonical).hexdigest())
+
+    def test_private_sources_are_rejected(self):
+        metadata = {"full_name": "owner/repo", "private": True, "default_branch": "main"}
+        with patch.object(nav, "_request_json", return_value=metadata):
+            with self.assertRaises(nav.NavigationError):
+                nav.inspect_source({"id": "private", "repository": "owner/repo"})
+
+
+if __name__ == "__main__":
+    unittest.main()
