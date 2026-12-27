@@ -1,0 +1,23 @@
+{
+  "schema": "kier73.external-navigation.sources.v1",
+  "sources": [
+    {
+      "id": "openai-math",
+      "kind": "mathematical-research-archive",
+      "repository": "openai/math",
+      "description": "Research manuscripts and mathematical work; individual claims require source-level review."
+    },
+    {
+      "id": "openai-ten-proofs",
+      "kind": "formal-proof-examples",
+      "repository": "openai/ten-proofs",
+      "description": "Lean proof artifacts accompanying selected mathematical and theoretical computer science results."
+    },
+    {
+      "id": "deepmind-formal-papers",
+      "kind": "formalization-library",
+      "repository": "google-deepmind/formal-papers",
+      "description": "Lean 4 formalizations and the shared PaperLib mathematical library."
+    }
+  ]
+}
