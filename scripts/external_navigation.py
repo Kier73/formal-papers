@@ -43,8 +43,8 @@ class SameHostRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 def _request_json(url: str, token: str | None = None) -> dict[str, Any]:
     parsed = urllib.parse.urlparse(url)
-    if parsed.scheme != "https" or parsed.netloc.lower() != "api.github.com":
-        raise NavigationError("only HTTPS api.github.com requests are permitted")
+    if parsed.scheme != "https" or parsed.netloc.lower() != "api.github.com" or not parsed.path.startswith("/repos/") or parsed.username or parsed.password or parsed.fragment:
+        raise NavigationError("only HTTPS GitHub repository API requests are permitted")
 
     headers = {
         "Accept": "application/vnd.github+json",
@@ -103,6 +103,7 @@ def _readme_record(repository: str, token: str | None, commit_sha: str) -> dict[
     return {
         "path": "README.md",
         "blob_sha": payload.get("sha"),
+        "observed_commit": commit_sha,
         "size_bytes": len(raw),
         "sha256": hashlib.sha256(raw).hexdigest(),
         "excerpt": excerpt[:MAX_README_EXCERPT],
@@ -111,8 +112,8 @@ def _readme_record(repository: str, token: str | None, commit_sha: str) -> dict[
 
 def inspect_source(source: dict[str, Any], token: str | None = None) -> dict[str, Any]:
     repository = source.get("repository")
-    if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
-        raise NavigationError("source repository must use owner/name syntax")
+    if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository) or any(part in {".", ".."} for part in repository.split("/")):
+        raise NavigationError("source repository must use safe owner/name syntax")
     owner, name = repository.split("/", 1)
 
     metadata = _request_json(f"{API_ROOT}/repos/{owner}/{name}", token)
@@ -162,7 +163,7 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise NavigationError(f"cannot read source manifest: {exc}") from exc
-    if payload.get("schema") != "kier73.external-navigation.sources.v1":
+    if not isinstance(payload, dict) or payload.get("schema") != "kier73.external-navigation.sources.v1":
         raise NavigationError("unsupported source manifest schema")
     sources = payload.get("sources")
     if not isinstance(sources, list) or not sources:
@@ -172,8 +173,8 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
         raise NavigationError("every source must be an object with a valid, unique id")
     for item in sources:
         repository = item.get("repository")
-        if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository):
-            raise NavigationError("every source must contain an owner/name repository identifier")
+        if not isinstance(repository, str) or not REPOSITORY_RE.fullmatch(repository) or any(part in {".", ".."} for part in repository.split("/")):
+            raise NavigationError("every source must contain a safe owner/name repository identifier")
     return sources
 
 
