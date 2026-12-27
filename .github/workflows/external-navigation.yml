@@ -1,6 +1,12 @@
 name: External navigation index
 
 on:
+  pull_request:
+    paths:
+      - ".github/workflows/external-navigation.yml"
+      - "config/external-sources.json"
+      - "scripts/external_navigation.py"
+      - "tests/test_external_navigation.py"
   workflow_dispatch:
   schedule:
     - cron: "23 7 * * 1"
@@ -13,7 +19,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test bounded navigation
+        run: python -m unittest discover -s tests -p 'test_external_navigation.py' -v
+
   index-public-sources:
+    if: github.event_name != 'pull_request'
+    needs: unit-tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -23,8 +44,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test bounded navigation
-        run: python -m unittest tests.test_external_navigation -v
       - name: Inspect allowlisted public sources
         env:
           GITHUB_TOKEN: ${{ github.token }}
