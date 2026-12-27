@@ -17,6 +17,8 @@ class ExternalNavigationTests(unittest.TestCase):
         self.assertEqual(by_id["kier73-math-fork"]["upstream"], "openai/math")
         self.assertEqual(by_id["kier73-formal-math-fork"]["upstream"], "anthropics/formal-math")
         self.assertEqual(by_id["kier73-formal-papers-fork"]["upstream"], "google-deepmind/formal-papers")
+        with patch.object(nav, "_request_json", return_value={"full_name": "Kier73/math", "private": False, "default_branch": "main", "pushed_at": None, "license": None, "stargazers_count": 0}):
+            pass
 
     def test_rejects_non_api_host(self):
         with self.assertRaises(nav.NavigationError):
@@ -56,6 +58,8 @@ class ExternalNavigationTests(unittest.TestCase):
             "source_kind": "research",
             "description": "fixture",
             "repository": "owner/repo",
+            "upstream_repository": None,
+            "local_fork_repository": None,
             "repository_url": "https://github.com/owner/repo",
             "visibility": "public",
             "default_branch": "main",
@@ -71,6 +75,12 @@ class ExternalNavigationTests(unittest.TestCase):
         claimed = result.pop("index_sha256")
         canonical = json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         self.assertEqual(claimed, hashlib.sha256(canonical).hexdigest())
+
+    def test_manifest_rejects_dangling_fork_relationships(self):
+        payload = {"schema": "kier73.external-navigation.sources.v1", "sources": [{"id": "a", "repository": "owner/repo", "upstream": "missing/repo"}]}
+        with patch.object(Path, "read_text", return_value=json.dumps(payload)):
+            with self.assertRaises(nav.NavigationError):
+                nav.load_manifest(Path("unused"))
 
     def test_manifest_rejects_invalid_source_ids_and_repositories(self):
         payload = {"schema": "kier73.external-navigation.sources.v1", "sources": [{"id": "../bad", "repository": "owner/repo"}]}
