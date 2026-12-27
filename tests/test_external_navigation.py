@@ -11,8 +11,12 @@ from scripts import external_navigation as nav
 class ExternalNavigationTests(unittest.TestCase):
     def test_manifest_contains_unique_sources(self):
         sources = nav.load_manifest(Path("config/external-sources.json"))
-        self.assertEqual(len(sources), 3)
-        self.assertEqual(len({item["id"] for item in sources}), 3)
+        self.assertEqual(len(sources), 7)
+        self.assertEqual(len({item["id"] for item in sources}), 7)
+        by_id = {item["id"]: item for item in sources}
+        self.assertEqual(by_id["kier73-math-fork"]["upstream"], "openai/math")
+        self.assertEqual(by_id["kier73-formal-math-fork"]["upstream"], "anthropics/formal-math")
+        self.assertEqual(by_id["kier73-formal-papers-fork"]["upstream"], "google-deepmind/formal-papers")
 
     def test_rejects_non_api_host(self):
         with self.assertRaises(nav.NavigationError):
