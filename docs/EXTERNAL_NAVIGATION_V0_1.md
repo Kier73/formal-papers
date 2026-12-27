@@ -41,7 +41,7 @@ Run in GitHub Actions using the **External navigation index** workflow, either m
 
 ## Provenance and epistemic status
 
-Each source record includes its repository URL, default branch, observed commit SHA, last-pushed timestamp, declared license, README blob SHA, README SHA-256, and a short excerpt. The README contents request is explicitly pinned to the exact observed commit SHA; the README record repeats that SHA so its revision relationship remains locally auditable. The complete index has a canonical SHA-256 digest.
+Each source record includes its repository URL, default branch, observed commit SHA, last-pushed timestamp, declared license, README blob SHA, README SHA-256, and a short excerpt. The README contents request is explicitly pinned to the exact observed commit SHA; the README record repeats that SHA so its revision relationship remains locally auditable. The complete index has a canonical SHA-256 digest. Where a local fork exists, each upstream and fork observation is a separate record and carries its explicit upstream/local-fork repository relationship. Manifest validation rejects dangling relationship references.
 
 Discovery is not verification. Every imported source starts with:
 
