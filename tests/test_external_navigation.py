@@ -18,6 +18,14 @@ class ExternalNavigationTests(unittest.TestCase):
         with self.assertRaises(nav.NavigationError):
             nav._request_json("https://example.com/repos/a/b")
 
+    def test_rejects_api_paths_outside_repository_scope(self):
+        with self.assertRaises(nav.NavigationError):
+            nav._request_json("https://api.github.com/user")
+
+    def test_rejects_dot_segments_in_repository(self):
+        with self.assertRaises(nav.NavigationError):
+            nav.inspect_source({"id": "bad", "repository": "../repo"})
+
     def test_rejects_invalid_repository_syntax(self):
         with self.assertRaises(nav.NavigationError):
             nav.inspect_source({"id": "bad", "repository": "https://example.com/a/b"})
@@ -35,6 +43,7 @@ class ExternalNavigationTests(unittest.TestCase):
         self.assertIn("?ref=" + "a" * 40, request.call_args.args[0])
         self.assertEqual(record["sha256"], hashlib.sha256(content).hexdigest())
         self.assertEqual(record["blob_sha"], "b" * 40)
+        self.assertEqual(record["observed_commit"], "a" * 40)
         self.assertIn("A small formal project.", record["excerpt"])
 
     def test_index_digest_is_deterministically_recomputable(self):
@@ -50,7 +59,7 @@ class ExternalNavigationTests(unittest.TestCase):
             "last_pushed_at": None,
             "license": {"spdx_id": "MIT", "name": "MIT"},
             "stars_at_observation": 1,
-            "readme": {"path": "README.md", "blob_sha": "b", "size_bytes": 1, "sha256": "c", "excerpt": "fixture"},
+            "readme": {"path": "README.md", "blob_sha": "b", "observed_commit": "a" * 40, "size_bytes": 1, "sha256": "c", "excerpt": "fixture"},
             "assessment": {"status": "unreviewed", "proof_status": "not_assessed", "semantic_fidelity": "not_assessed", "note": "not verified"},
         }
         with patch.object(nav, "load_manifest", return_value=[{"id": "example"}]), patch.object(nav, "inspect_source", return_value=fake):
