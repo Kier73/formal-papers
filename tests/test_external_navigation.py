@@ -17,8 +17,6 @@ class ExternalNavigationTests(unittest.TestCase):
         self.assertEqual(by_id["kier73-math-fork"]["upstream"], "openai/math")
         self.assertEqual(by_id["kier73-formal-math-fork"]["upstream"], "anthropics/formal-math")
         self.assertEqual(by_id["kier73-formal-papers-fork"]["upstream"], "google-deepmind/formal-papers")
-        with patch.object(nav, "_request_json", return_value={"full_name": "Kier73/math", "private": False, "default_branch": "main", "pushed_at": None, "license": None, "stargazers_count": 0}):
-            pass
 
     def test_rejects_non_api_host(self):
         with self.assertRaises(nav.NavigationError):
@@ -87,6 +85,16 @@ class ExternalNavigationTests(unittest.TestCase):
         with patch.object(Path, "read_text", return_value=json.dumps(payload)):
             with self.assertRaises(nav.NavigationError):
                 nav.load_manifest(Path("unused"))
+
+    def test_index_record_preserves_upstream_and_fork_links(self):
+        metadata = {"full_name": "Kier73/math", "private": False, "default_branch": "main", "pushed_at": None, "license": None, "stargazers_count": 0, "html_url": "https://github.com/Kier73/math"}
+        commit = {"sha": "a" * 40}
+        readme = {"path": "README.md", "blob_sha": "b" * 40, "observed_commit": "a" * 40, "size_bytes": 1, "sha256": "c" * 64, "excerpt": "fixture"}
+        source = {"id": "kier73-math-fork", "repository": "Kier73/math", "upstream": "openai/math", "kind": "local-fork-observation"}
+        with patch.object(nav, "_request_json", side_effect=[metadata, commit, {"type": "file", "encoding": "base64", "content": base64.b64encode(b"x").decode("ascii"), "sha": "b" * 40}]):
+            record = nav.inspect_source(source)
+        self.assertEqual(record["upstream_repository"], "openai/math")
+        self.assertIsNone(record["local_fork_repository"])
 
     def test_private_sources_are_rejected(self):
         metadata = {"full_name": "owner/repo", "private": True, "default_branch": "main"}
