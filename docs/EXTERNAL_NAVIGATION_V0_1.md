@@ -6,11 +6,14 @@ Provide a reusable, bounded, read-only capability for discovering external GitHu
 
 ## Initial source set
 
-The allowlisted manifest currently contains:
+The allowlisted manifest currently contains the upstream research projects and the corresponding local forks where they exist:
 
-- `openai/math`: mathematical research archive; manuscripts and claims require source-level review.
+- `openai/math` and `Kier73/math`: mathematical research archive and its local fork.
 - `openai/ten-proofs`: selected Lean proof examples and associated research results.
-- `google-deepmind/formal-papers`: Lean 4 formalizations and PaperLib.
+- `anthropics/formal-math` and `Kier73/formal-math`: Anthropic formal mathematics project and its local fork.
+- `google-deepmind/formal-papers` and `Kier73/formal-papers`: Lean 4 formalizations/PaperLib and its local fork.
+
+Upstream and fork observations are separate records. This makes fork divergence and local additions observable instead of assuming a fork is identical to its parent. `local_fork` and `upstream` links are manifest relationships; they do not imply that the fork is synchronized or that its contents are verified.
 
 The manifest records repository identifiers rather than arbitrary URLs. The client constructs requests only against HTTPS `api.github.com` endpoints.
 
